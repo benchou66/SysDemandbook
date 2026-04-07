@@ -1,0 +1,1263 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>運動公益媒合平台 — 系統需求規格書 v2.3【可編輯版】</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600;700&family=Noto+Sans+TC:wght@300;400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --navy: #0f2a4a;
+    --blue: #1a5ba0;
+    --blue-mid: #2e75b6;
+    --gold: #c9973a;
+    --gold-light: #e8c06a;
+    --bg: #f4f6f9;
+    --bg-card: #ffffff;
+    --text: #1a2535;
+    --text-muted: #5a6a80;
+    --border: #d8e2ef;
+    --new-badge: #d94f00;
+    --new-bg: #fff4ee;
+    --tag-bg: #eef4fb;
+    --tag-color: #1a5ba0;
+    --edit-highlight: rgba(201,151,58,0.12);
+    --edit-border: #c9973a;
+    --edit-active: rgba(201,151,58,0.2);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Noto Sans TC', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.7;
+  }
+
+  /* ── Edit Mode Toolbar ── */
+  #edit-toolbar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 1000;
+    background: var(--navy);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 20px;
+    height: 46px;
+    box-shadow: 0 2px 16px rgba(0,0,0,0.3);
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+  }
+  #edit-toolbar .toolbar-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--gold-light);
+    font-size: 11px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    margin-right: 8px;
+    white-space: nowrap;
+  }
+  #edit-toolbar .toolbar-title svg {
+    width: 16px; height: 16px;
+  }
+  .toolbar-sep { width: 1px; height: 24px; background: rgba(255,255,255,0.15); flex-shrink: 0; }
+  .toolbar-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border-radius: 5px;
+    border: 1px solid rgba(255,255,255,0.15);
+    background: rgba(255,255,255,0.06);
+    color: rgba(255,255,255,0.85);
+    cursor: pointer;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.5px;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  .toolbar-btn:hover { background: rgba(255,255,255,0.12); border-color: rgba(255,255,255,0.3); }
+  .toolbar-btn.primary {
+    background: var(--gold);
+    border-color: var(--gold);
+    color: #fff;
+    font-weight: 600;
+  }
+  .toolbar-btn.primary:hover { background: #b8892e; }
+  .toolbar-btn.danger { background: rgba(220,50,50,0.15); border-color: rgba(220,50,50,0.4); color: #f88; }
+  .toolbar-btn.danger:hover { background: rgba(220,50,50,0.25); }
+  .toolbar-btn svg { width:13px; height:13px; flex-shrink:0; }
+  .toolbar-status {
+    margin-left: auto;
+    font-size: 11px;
+    color: rgba(255,255,255,0.5);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .status-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: #4ade80;
+    box-shadow: 0 0 6px #4ade80;
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+  .edit-mode-badge {
+    background: var(--gold);
+    color: #fff;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    padding: 2px 7px;
+    border-radius: 3px;
+    text-transform: uppercase;
+  }
+  .view-mode-badge {
+    background: rgba(255,255,255,0.1);
+    color: rgba(255,255,255,0.6);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    padding: 2px 7px;
+    border-radius: 3px;
+    text-transform: uppercase;
+  }
+
+  /* ── Edit Mode Toast ── */
+  #toast {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    z-index: 2000;
+    background: var(--navy);
+    color: #fff;
+    padding: 10px 18px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-family: 'DM Mono', monospace;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+    transform: translateY(80px);
+    opacity: 0;
+    transition: all 0.3s cubic-bezier(0.34,1.56,0.64,1);
+    border-left: 3px solid var(--gold);
+    pointer-events: none;
+  }
+  #toast.show { transform: translateY(0); opacity: 1; }
+
+  /* ── Edit Mode Styles ── */
+  body.edit-mode [contenteditable] {
+    cursor: text;
+    outline: none;
+    border-radius: 3px;
+    transition: background 0.15s, box-shadow 0.15s;
+    position: relative;
+  }
+  body.edit-mode [contenteditable]:hover {
+    background: var(--edit-highlight) !important;
+    box-shadow: 0 0 0 2px var(--edit-border);
+  }
+  body.edit-mode [contenteditable]:focus {
+    background: var(--edit-active) !important;
+    box-shadow: 0 0 0 2px var(--edit-border), 0 0 0 4px rgba(201,151,58,0.15);
+  }
+  body.edit-mode [contenteditable].editable-cell:hover::after {
+    content: '✎ 點擊編輯';
+    position: absolute;
+    right: 4px;
+    top: 2px;
+    font-size: 9px;
+    color: var(--gold);
+    font-family: 'DM Mono', monospace;
+    letter-spacing: 0.5px;
+    pointer-events: none;
+    opacity: 0.8;
+  }
+
+  /* ── Table Row Edit Controls ── */
+  body.edit-mode tbody tr:hover .row-controls {
+    opacity: 1;
+  }
+  .row-controls {
+    opacity: 0;
+    transition: opacity 0.15s;
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    justify-content: center;
+  }
+  .row-ctrl-btn {
+    width: 20px; height: 20px;
+    border-radius: 3px;
+    border: 1px solid var(--border);
+    background: var(--bg-card);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.1s;
+    font-size: 10px;
+    color: var(--text-muted);
+  }
+  .row-ctrl-btn:hover { background: var(--tag-bg); color: var(--text); border-color: var(--blue); }
+  .row-ctrl-btn.del:hover { background: #fff5f5; color: #c0392b; border-color: #e88; }
+  .row-ctrl-btn svg { width:11px; height:11px; }
+
+  /* ── Cover ── */
+  .cover {
+    background: var(--navy);
+    background-image:
+      radial-gradient(ellipse 80% 50% at 70% 50%, #1a4a80 0%, transparent 70%),
+      repeating-linear-gradient(45deg, transparent, transparent 40px, rgba(255,255,255,0.02) 40px, rgba(255,255,255,0.02) 80px);
+    color: #fff;
+    padding: 80px 60px 60px;
+    position: relative;
+    overflow: hidden;
+    min-height: 340px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    margin-top: 46px;
+  }
+  .cover::before {
+    content: '';
+    position: absolute; right: -80px; top: -80px;
+    width: 400px; height: 400px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(201,151,58,0.18) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .cover-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--gold-light);
+    text-transform: uppercase;
+    margin-bottom: 18px;
+  }
+  .cover h1 {
+    font-family: 'Noto Serif TC', serif;
+    font-size: 38px;
+    font-weight: 700;
+    line-height: 1.25;
+    margin-bottom: 8px;
+  }
+  .cover-sub {
+    font-size: 16px;
+    color: rgba(255,255,255,0.55);
+    margin-bottom: 36px;
+  }
+  .cover-meta {
+    display: flex; gap: 36px; flex-wrap: wrap;
+  }
+  .cover-meta-item label {
+    display: block;
+    font-size: 10px; letter-spacing: 2px;
+    color: var(--gold-light); text-transform: uppercase; margin-bottom: 4px;
+  }
+  .cover-meta-item span {
+    font-family: 'DM Mono', monospace;
+    font-size: 13px; color: #fff;
+  }
+
+  /* ── Layout ── */
+  .layout {
+    display: flex;
+    min-height: calc(100vh - 386px);
+  }
+  .sidebar {
+    width: 240px;
+    flex-shrink: 0;
+    background: var(--navy);
+    padding: 32px 0;
+    position: sticky;
+    top: 46px;
+    height: calc(100vh - 46px);
+    overflow-y: auto;
+  }
+  .sidebar-title {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px; letter-spacing: 3px;
+    color: rgba(255,255,255,0.35);
+    text-transform: uppercase;
+    padding: 0 24px 12px;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+    margin-bottom: 8px;
+  }
+  .nav-item {
+    display: block;
+    padding: 8px 24px;
+    color: rgba(255,255,255,0.6);
+    text-decoration: none;
+    font-size: 12.5px;
+    transition: all 0.15s;
+    border-left: 3px solid transparent;
+  }
+  .nav-item:hover, .nav-item.active {
+    color: #fff;
+    background: rgba(255,255,255,0.06);
+    border-left-color: var(--gold);
+  }
+  .nav-item.indent { padding-left: 36px; font-size: 12px; }
+  .nav-section {
+    padding: 16px 24px 4px;
+    font-size: 9px; letter-spacing: 2px;
+    color: rgba(255,255,255,0.25);
+    text-transform: uppercase;
+  }
+
+  .main {
+    flex: 1;
+    padding: 48px 60px;
+    max-width: 1100px;
+  }
+
+  /* ── Section ── */
+  .section {
+    margin-bottom: 64px;
+    scroll-margin-top: 70px;
+  }
+  .section-header {
+    display: flex; align-items: flex-end;
+    gap: 16px; margin-bottom: 28px;
+    padding-bottom: 14px;
+    border-bottom: 2px solid var(--border);
+  }
+  .section-num {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px; letter-spacing: 2px;
+    color: var(--gold); text-transform: uppercase;
+  }
+  .section-header h2 {
+    font-family: 'Noto Serif TC', serif;
+    font-size: 22px; font-weight: 700;
+    color: var(--navy);
+  }
+  .subsection { margin-bottom: 36px; }
+  .subsection h3 {
+    font-size: 15px; font-weight: 700;
+    color: var(--blue);
+    margin-bottom: 14px;
+    display: flex; align-items: center; gap: 10px;
+    flex-wrap: wrap;
+  }
+  .subsection h3::before {
+    content: '';
+    display: inline-block; width: 4px; height: 16px;
+    background: var(--gold); border-radius: 2px; flex-shrink: 0;
+  }
+
+  /* ── Table ── */
+  .tbl-wrap { overflow-x: auto; border-radius: 10px; box-shadow: 0 2px 12px rgba(0,0,0,0.06); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead tr { background: var(--navy); }
+  thead th {
+    color: #fff; font-weight: 600;
+    padding: 12px 16px; text-align: left;
+    font-size: 12px; letter-spacing: 0.5px;
+    white-space: nowrap;
+  }
+  tbody tr { border-bottom: 1px solid var(--border); background: var(--bg-card); transition: background 0.1s; }
+  tbody tr:hover { background: var(--tag-bg); }
+  tbody tr.new-row { background: var(--new-bg); }
+  tbody tr.new-row:hover { background: #ffe8d8; }
+  td { padding: 10px 16px; vertical-align: top; position: relative; }
+  .code { font-family: 'DM Mono', monospace; font-size: 11.5px; color: var(--blue-mid); }
+  .cat-badge {
+    display: inline-block;
+    padding: 2px 8px; border-radius: 4px;
+    background: var(--tag-bg); color: var(--tag-color);
+    font-size: 11px; white-space: nowrap;
+  }
+  .new-badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 2px 8px; border-radius: 4px;
+    background: var(--new-badge); color: #fff;
+    font-size: 10px; font-weight: 700; letter-spacing: 0.5px;
+    vertical-align: middle; margin-left: 6px;
+    white-space: nowrap;
+  }
+  .new-badge::before { content: '★'; font-size: 9px; }
+
+  /* ── Add Row Button ── */
+  .add-row-btn {
+    display: none;
+    width: 100%;
+    padding: 8px;
+    background: var(--tag-bg);
+    border: 1px dashed var(--blue);
+    color: var(--blue);
+    font-size: 12px;
+    font-family: 'DM Mono', monospace;
+    cursor: pointer;
+    transition: all 0.15s;
+    border-radius: 0 0 10px 10px;
+    text-align: center;
+    letter-spacing: 0.5px;
+  }
+  .add-row-btn:hover { background: #ddeeff; }
+  body.edit-mode .add-row-btn { display: block; }
+
+  /* ── Info cards ── */
+  .info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-bottom: 24px; }
+  .info-card {
+    background: var(--bg-card);
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    padding: 20px 22px;
+    box-shadow: 0 1px 6px rgba(0,0,0,0.04);
+  }
+  .info-card h4 { font-size: 13px; font-weight: 700; color: var(--navy); margin-bottom: 10px; }
+  .info-card ul { padding-left: 16px; }
+  .info-card li { font-size: 13px; color: var(--text-muted); margin-bottom: 4px; line-height: 1.6; }
+
+  /* ── Meta table ── */
+  .meta-table { width: 100%; border-collapse: collapse; margin-bottom: 24px; }
+  .meta-table tr { border-bottom: 1px solid var(--border); }
+  .meta-table td:first-child {
+    width: 160px; font-weight: 600; font-size: 12.5px;
+    color: var(--text-muted); padding: 10px 16px;
+    background: var(--bg); white-space: nowrap;
+  }
+  .meta-table td:last-child { padding: 10px 16px; font-size: 13px; }
+
+  /* ── KPI ── */
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+  .kpi-card {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 10px; padding: 18px 20px;
+    box-shadow: 0 1px 6px rgba(0,0,0,0.04);
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .kpi-label { font-size: 12px; color: var(--text-muted); }
+
+  /* ── Legend ── */
+  .legend {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: var(--new-bg); border: 1px solid #ffc9a0;
+    border-radius: 6px; padding: 8px 14px;
+    margin-bottom: 20px; font-size: 12.5px; color: #8b3a00;
+  }
+
+  /* ── Changelog ── */
+  .changelog { background: var(--bg-card); border-radius: 10px; border: 1px solid var(--border); overflow: hidden; }
+  .changelog-header { background: var(--navy); color: #fff; padding: 12px 20px; font-size: 12px; font-weight: 700; letter-spacing: 1px; }
+  .changelog-item { padding: 12px 20px; border-bottom: 1px solid var(--border); display: flex; gap: 16px; align-items: flex-start; }
+  .changelog-item:last-child { border-bottom: none; }
+  .clog-ver { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--gold); width: 40px; flex-shrink: 0; padding-top: 2px; }
+  .clog-date { font-size: 12px; color: var(--text-muted); width: 80px; flex-shrink: 0; padding-top: 2px; }
+  .clog-text { font-size: 13px; }
+
+  /* ── Flow steps ── */
+  .flow { display: flex; gap: 0; margin: 16px 0; }
+  .flow-step {
+    flex: 1; background: var(--navy); color: #fff;
+    padding: 12px 10px; text-align: center;
+    font-size: 12px; position: relative;
+    clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%, 14px 50%);
+    margin-right: -1px;
+  }
+  .flow-step:first-child { clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%); border-radius: 4px 0 0 4px; }
+  .flow-step:last-child { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 14px 50%); border-radius: 0 4px 4px 0; margin-right: 0; }
+  .flow-step-num { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--gold-light); }
+  .flow-step-label { font-weight: 600; font-size: 12px; margin-top: 2px; }
+
+  /* ── Tag list ── */
+  .tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .tag { background: var(--tag-bg); color: var(--tag-color); border-radius: 5px; padding: 4px 10px; font-size: 12px; }
+
+  /* ── Progress tracker ── */
+  .progress-spec {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 28px;
+    margin-bottom: 20px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+  }
+  .progress-spec h4 { font-size: 13px; font-weight: 700; color: var(--navy); margin-bottom: 18px; }
+  .ptrack {
+    display: flex;
+    align-items: flex-start;
+    gap: 0;
+    margin: 0 0 24px;
+    overflow-x: auto;
+    padding-bottom: 8px;
+  }
+  .ptrack-node {
+    display: flex; flex-direction: column; align-items: center;
+    min-width: 110px; flex: 1; position: relative;
+  }
+  .ptrack-node::after {
+    content: '';
+    position: absolute;
+    top: 18px; left: 55%;
+    width: calc(100% - 10px);
+    height: 3px;
+    background: var(--border);
+    z-index: 0;
+  }
+  .ptrack-node:last-child::after { display: none; }
+  .ptrack-node.done::after { background: var(--blue); }
+  .ptrack-dot {
+    width: 38px; height: 38px; border-radius: 50%;
+    border: 3px solid var(--border);
+    background: var(--bg-card);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 700; color: var(--text-muted);
+    position: relative; z-index: 1; flex-shrink: 0;
+    transition: all 0.2s;
+  }
+  .ptrack-node.done .ptrack-dot { border-color: var(--blue); background: var(--blue); color: #fff; }
+  .ptrack-node.current .ptrack-dot { border-color: var(--gold); background: var(--gold); color: #fff; box-shadow: 0 0 0 5px rgba(201,151,58,0.2); }
+  .ptrack-label { font-size: 11.5px; color: var(--text-muted); text-align: center; margin-top: 8px; line-height: 1.4; }
+  .ptrack-node.done .ptrack-label { color: var(--blue); font-weight: 600; }
+  .ptrack-node.current .ptrack-label { color: var(--gold); font-weight: 700; }
+  .ptrack-dur { font-family: 'DM Mono', monospace; font-size: 10px; color: #aaa; margin-top: 3px; }
+
+  /* ── Linkage diagram ── */
+  .link-diagram {
+    display: flex; align-items: stretch; gap: 0;
+    margin: 20px 0; background: var(--bg-card);
+    border: 1px solid var(--border); border-radius: 12px;
+    overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+  }
+  .link-col { flex: 1; padding: 22px 18px; border-right: 1px solid var(--border); }
+  .link-col:last-child { border-right: none; }
+  .link-col-title {
+    font-size: 12px; font-weight: 700; color: #fff;
+    background: var(--navy); margin: -22px -18px 16px;
+    padding: 10px 18px; letter-spacing: 0.5px;
+  }
+  .link-col.mid .link-col-title { background: var(--blue-mid); }
+  .link-item {
+    font-size: 12.5px; padding: 7px 10px; border-radius: 6px;
+    background: var(--tag-bg); color: var(--tag-color);
+    margin-bottom: 8px; line-height: 1.4;
+  }
+  .link-arrow-col {
+    width: 48px; flex-shrink: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 12px; background: #f8fafc; border-right: 1px solid var(--border);
+    padding: 16px 0;
+  }
+  .link-arrow { font-size: 20px; color: var(--gold); line-height: 1; }
+
+  /* ── Voucher flow ── */
+  .voucher-flow {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px; margin: 16px 0;
+  }
+  .voucher-step {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 10px; padding: 16px; position: relative;
+    box-shadow: 0 1px 6px rgba(0,0,0,0.04);
+  }
+  .voucher-step-num {
+    position: absolute; top: -10px; left: 14px;
+    background: var(--navy); color: #fff;
+    font-family: 'DM Mono', monospace; font-size: 10px;
+    padding: 2px 8px; border-radius: 4px;
+  }
+  .voucher-step h5 { font-size: 13px; font-weight: 700; color: var(--navy); margin-bottom: 6px; margin-top: 6px; }
+  .voucher-step ul { padding-left: 14px; }
+  .voucher-step li { font-size: 12px; color: var(--text-muted); margin-bottom: 3px; }
+
+  /* ── Virtual account ── */
+  .vacct-diagram { display: flex; gap: 16px; align-items: stretch; margin: 16px 0; flex-wrap: wrap; }
+  .vacct-box {
+    flex: 1; min-width: 160px; background: var(--bg-card);
+    border: 1px solid var(--border); border-radius: 10px;
+    padding: 18px; box-shadow: 0 1px 6px rgba(0,0,0,0.04);
+  }
+  .vacct-box h5 { font-size: 12px; font-weight: 700; color: var(--navy); margin-bottom: 10px; padding-bottom: 8px; border-bottom: 2px solid var(--border); }
+  .vacct-box li { font-size: 12px; color: var(--text-muted); margin-bottom: 4px; list-style: none; padding-left: 14px; position: relative; }
+  .vacct-box li::before { content: '▸'; position: absolute; left: 0; color: var(--gold); font-size: 10px; top: 2px; }
+  .vacct-connector { display: flex; align-items: center; font-size: 24px; color: var(--gold); flex-shrink: 0; }
+
+  .web-badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 2px 8px; border-radius: 4px;
+    background: #1a8a6e; color: #fff;
+    font-size: 10px; font-weight: 700; letter-spacing: 0.5px;
+    vertical-align: middle; margin-left: 6px; white-space: nowrap;
+  }
+  tbody tr.web-row { background: #f0faf6; }
+  tbody tr.web-row:hover { background: #d8f3e8; }
+
+  /* ── Budget summary ── */
+  .budget-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 28px; }
+  .budget-card { border-radius: 10px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,0.06); }
+  .budget-card-header { padding: 14px; color: #fff; font-size: 12px; font-weight: 700; line-height: 1.4; }
+  .budget-card-body { background: var(--bg-card); padding: 14px; }
+  .budget-card-amount { font-family: 'DM Mono', monospace; font-size: 20px; font-weight: 600; color: var(--navy); }
+  .budget-card-pct { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+  .b1 .budget-card-header { background: #1a5ba0; }
+  .b2 .budget-card-header { background: #1a8a6e; }
+  .b3 .budget-card-header { background: #7b4ba0; }
+  .b4 .budget-card-header { background: #c97020; }
+  .b5 .budget-card-header { background: #2a4a6a; }
+
+  @media print {
+    #edit-toolbar { display: none; }
+    .sidebar { display: none; }
+    .main { padding: 24px; }
+    .cover { min-height: auto; padding: 40px; margin-top: 0; }
+    .row-controls { display: none !important; }
+    .add-row-btn { display: none !important; }
+  }
+  @media (max-width: 768px) {
+    .layout { flex-direction: column; }
+    .sidebar { width: 100%; height: auto; position: static; }
+    .main { padding: 24px 20px; }
+    .budget-grid { grid-template-columns: 1fr 1fr; }
+    #edit-toolbar { gap: 6px; padding: 0 10px; }
+    .toolbar-btn span { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ── Edit Toolbar ── -->
+<div id="edit-toolbar">
+  <div class="toolbar-title">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+    </svg>
+    SRS 編輯器
+  </div>
+  <div class="toolbar-sep"></div>
+  <button class="toolbar-btn primary" id="toggleEditBtn" onclick="toggleEditMode()">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+    </svg>
+    <span id="toggleEditLabel">開啟編輯模式</span>
+  </button>
+  <div class="toolbar-sep"></div>
+  <button class="toolbar-btn" onclick="saveToLocalStorage()" title="儲存至本地">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+      <polyline points="17 21 17 13 7 13 7 21"/>
+      <polyline points="7 3 7 8 15 8"/>
+    </svg>
+    <span>儲存</span>
+  </button>
+  <button class="toolbar-btn" onclick="exportHTML()" title="匯出 HTML">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+      <polyline points="7 10 12 15 17 10"/>
+      <line x1="12" y1="15" x2="12" y2="3"/>
+    </svg>
+    <span>匯出 HTML</span>
+  </button>
+  <button class="toolbar-btn" onclick="printPage()" title="列印">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <polyline points="6 9 6 2 18 2 18 9"/>
+      <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+      <rect x="6" y="14" width="12" height="8"/>
+    </svg>
+    <span>列印</span>
+  </button>
+  <div class="toolbar-sep"></div>
+  <button class="toolbar-btn danger" onclick="resetContent()" title="重置所有變更">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <polyline points="1 4 1 10 7 10"/>
+      <path d="M3.51 15a9 9 0 1 0 .49-3.5"/>
+    </svg>
+    <span>重置</span>
+  </button>
+  <div class="toolbar-status">
+    <div class="status-dot"></div>
+    <span id="saveStatus">已就緒</span>
+    <span id="modeBadge" class="view-mode-badge">檢視模式</span>
+  </div>
+</div>
+
+<!-- ── Toast ── -->
+<div id="toast"></div>
+
+<!-- Cover -->
+<div class="cover">
+  <div class="cover-label" contenteditable="false">Software Requirements Specification</div>
+  <h1 contenteditable="false">運動公益媒合平台<br>系統需求規格書</h1>
+  <div class="cover-sub" contenteditable="false">體育運動捐贈媒合平臺全面升級 2.0 計畫</div>
+  <div class="cover-meta">
+    <div class="cover-meta-item"><label>文件編號</label><span contenteditable="false">SRS-SPORT-2025-001</span></div>
+    <div class="cover-meta-item"><label>版本</label><span contenteditable="false">v2.3</span></div>
+    <div class="cover-meta-item"><label>電子化目標日期</label><span contenteditable="false">2027.01.01</span></div>
+    <div class="cover-meta-item"><label>總預算</label><span contenteditable="false">NT$ 2,500 萬</span></div>
+    <div class="cover-meta-item"><label>文件狀態</label><span contenteditable="false">更新草稿</span></div>
+  </div>
+</div>
+
+<!-- Layout -->
+<div class="layout">
+  <!-- Sidebar Nav -->
+  <nav class="sidebar">
+    <div class="sidebar-title">目錄</div>
+    <a href="#s1" class="nav-item">1. 文件簡介</a>
+    <a href="#s1-1" class="nav-item indent">1.1 目的</a>
+    <a href="#s1-2" class="nav-item indent">1.2 範圍</a>
+    <a href="#s1-3" class="nav-item indent">1.3 定義與縮寫</a>
+    <a href="#s2" class="nav-item">2. 系統概述</a>
+    <a href="#s2-1" class="nav-item indent">2.1 系統目標</a>
+    <a href="#s2-2" class="nav-item indent">2.2 現況痛點</a>
+    <a href="#s2-3" class="nav-item indent">2.3 使用者角色</a>
+    <a href="#s3" class="nav-item">3. 功能性需求</a>
+    <a href="#s3-1" class="nav-item indent">3.1 前台 — 捐贈人端</a>
+    <a href="#s3-2" class="nav-item indent">3.2 前台 — 申請人端</a>
+    <a href="#s3-3" class="nav-item indent">3.3 後台 — 帳號權限</a>
+    <a href="#s3-4" class="nav-item indent">3.4 後台 — 審查流程</a>
+    <a href="#s3-5" class="nav-item indent">3.5 後台 — 金流收據</a>
+    <a href="#s3-6" class="nav-item indent">3.6 後台 — 儀表板報表</a>
+    <a href="#s3-7" class="nav-item indent">3.7 後台 — 資料管理</a>
+    <a href="#s3-8" class="nav-item indent" style="color:#e8a06a">3.8 ★ 前台體驗優化</a>
+    <a href="#s3-9" class="nav-item indent" style="color:#e8a06a">3.9 ★ 核心模組開發</a>
+    <a href="#s3-10" class="nav-item indent" style="color:#e8a06a">3.10 ★ 串接與整合</a>
+    <a href="#s3-11" class="nav-item indent" style="color:#e8a06a">3.11 ★ 虛擬帳號系統</a>
+    <a href="#s3-12" class="nav-item indent" style="color:#e8a06a">3.12 ★ 26-1/26-2 串連</a>
+    <a href="#s3-13" class="nav-item indent" style="color:#e8a06a">3.13 ★ 受贈進度追蹤</a>
+    <a href="#s3-14" class="nav-item indent" style="color:#e8a06a">3.14 ★ 單據核銷</a>
+    <div class="nav-section">v2.3 網站比對補充</div>
+    <a href="#s3-15" class="nav-item indent" style="color:#3dbf8a">3.15 🌐 網站現有功能補充</a>
+    <a href="#s4" class="nav-item">4. 非功能性需求</a>
+    <a href="#s5" class="nav-item">5. 系統介面需求</a>
+    <a href="#s6" class="nav-item">6. PDF 證明書方案</a>
+    <a href="#s7" class="nav-item">7. 業務流程說明</a>
+    <a href="#s8" class="nav-item">8. 經費總表</a>
+    <a href="#s9" class="nav-item">9. 預期效益 KPI</a>
+    <a href="#s10" class="nav-item">10. 限制與假設</a>
+    <a href="#s11" class="nav-item">11. 版本歷程</a>
+    <a href="#s12" class="nav-item" style="color:#e8a06a">12. ★ 專案時程甘特圖</a>
+  </nav>
+
+  <!-- Main Content -->
+  <main class="main">
+
+    <!-- S1 文件簡介 -->
+    <section class="section" id="s1">
+      <div class="section-header">
+        <div class="section-num" contenteditable="false">Section 01</div>
+        <h2 contenteditable="false">文件簡介</h2>
+      </div>
+
+      <div class="subsection" id="s1-1">
+        <h3>1.1 目的</h3>
+        <p contenteditable="false">本文件旨在明確定義「運動公益媒合平台」系統功能需求與非功能性需求，整合原始功能規劃（v1.0）與平台全面升級 2.0 計畫內容，作為開發團隊設計、實作及驗收測試之依據，目標於 <strong>2027 年 1 月 1 日</strong>完成全平台電子化。</p>
+      </div>
+
+      <div class="subsection" id="s1-2">
+        <h3>1.2 範圍</h3>
+        <div class="info-grid">
+          <div class="info-card">
+            <h4 contenteditable="false">🖥 前台模組</h4>
+            <ul>
+              <li contenteditable="false">捐贈人端：瀏覽、搜尋、捐贈、證明書下載</li>
+              <li contenteditable="false">申請人端：申請、進度追蹤、結案報告</li>
+              <li contenteditable="false">UI/UX 全面改版與 RWD 行動優先</li>
+            </ul>
+          </div>
+          <div class="info-card">
+            <h4 contenteditable="false">⚙️ 後台模組</h4>
+            <ul>
+              <li contenteditable="false">帳號管理、審查流程、金流對帳</li>
+              <li contenteditable="false">統一儀表板、報表與資料管理</li>
+              <li contenteditable="false">多角色權限管理與操作日誌</li>
+            </ul>
+          </div>
+          <div class="info-card">
+            <h4 contenteditable="false">🔗 串接整合</h4>
+            <ul>
+              <li contenteditable="false">MyData、SSO/TW FidO 身分驗證</li>
+              <li contenteditable="false">電子支付、銀行虛擬帳號金流</li>
+              <li contenteditable="false">電子發票、稅務系統、運動部資料庫</li>
+            </ul>
+          </div>
+          <div class="info-card">
+            <h4 contenteditable="false">🛡 資安架構</h4>
+            <ul>
+              <li contenteditable="false">WAF、IDS/IPS、弱點掃描</li>
+              <li contenteditable="false">伺服器擴充與負載平衡</li>
+              <li contenteditable="false">CDN 加速與備份復原機制</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="subsection" id="s1-3">
+        <h3>1.3 定義與縮寫</h3>
+        <div class="tbl-wrap">
+          <table id="tbl-1-3">
+            <thead><tr><th>術語</th><th>說明</th><th class="ctrl-col" style="width:60px;display:none"></th></tr></thead>
+            <tbody>
+              <tr><td class="code editable-cell" contenteditable="false">26-1</td><td contenteditable="false">個人選手補助申請類型</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)" title="刪除列"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+              <tr><td class="code editable-cell" contenteditable="false">26-2</td><td contenteditable="false">球隊補助申請類型</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)" title="刪除列"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+              <tr><td class="code editable-cell" contenteditable="false">MyData</td><td contenteditable="false">政府數位身份驗證服務平台</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)" title="刪除列"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+              <tr><td class="code editable-cell" contenteditable="false">TW FidO</td><td contenteditable="false">台灣行動身份識別服務（無密碼身份驗證）</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)" title="刪除列"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+              <tr><td class="code editable-cell" contenteditable="false">SSO</td><td contenteditable="false">單一登入（Single Sign-On）</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)" title="刪除列"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+              <tr><td class="code editable-cell" contenteditable="false">RWD</td><td contenteditable="false">響應式網頁設計（Responsive Web Design）</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)" title="刪除列"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+              <tr><td class="code editable-cell" contenteditable="false">WAF</td><td contenteditable="false">Web Application Firewall，網頁應用程式防火牆</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)" title="刪除列"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+              <tr><td class="code editable-cell" contenteditable="false">CDN</td><td contenteditable="false">內容傳遞網路（Content Delivery Network）</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)" title="刪除列"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+              <tr><td class="code editable-cell" contenteditable="false">DR</td><td contenteditable="false">災難復原（Disaster Recovery）</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)" title="刪除列"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+              <tr><td class="code editable-cell" contenteditable="false">SRS</td><td contenteditable="false">軟體需求規格書（Software Requirements Specification）</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)" title="刪除列"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+              <tr><td class="code editable-cell" contenteditable="false">FR / NFR</td><td contenteditable="false">功能性需求 / 非功能性需求</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)" title="刪除列"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+            </tbody>
+          </table>
+          <button class="add-row-btn" onclick="addRow('tbl-1-3', ['術語', '說明'])">＋ 新增列</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- S2 系統概述 -->
+    <section class="section" id="s2">
+      <div class="section-header">
+        <div class="section-num" contenteditable="false">Section 02</div>
+        <h2 contenteditable="false">系統概述</h2>
+      </div>
+
+      <div class="subsection" id="s2-1">
+        <h3>2.1 系統目標</h3>
+        <p contenteditable="false">建立透明、高效且使用者友善的數位化平台，連結捐贈者與運動選手及球隊，並全面升級內部審查流程效率與金流管理準確性。核心目標為 <strong>116 年（2027）1 月 1 日前完成全流程電子化</strong>，涵蓋申請、審核、捐贈至證明書產製。</p>
+      </div>
+
+      <div class="subsection" id="s2-2">
+        <h3>2.2 現況痛點分析</h3>
+        <div class="tbl-wrap">
+          <table id="tbl-2-2">
+            <thead><tr><th>面向</th><th>現況問題</th><th>影響程度</th><th>對應升級方向</th><th class="ctrl-col" style="width:60px;display:none"></th></tr></thead>
+            <tbody>
+              <tr><td contenteditable="false">使用者體驗</td><td contenteditable="false">UI/UX 設計老舊，行動裝置適配不足</td><td contenteditable="false">🔴 高</td><td contenteditable="false">全面 RWD 改版、現代化設計語言</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+              <tr><td contenteditable="false">帳號驗證</td><td contenteditable="false">註冊需人工審核，無即時驗證</td><td contenteditable="false">🔴 高</td><td contenteditable="false">導入即時驗證 API、自動化審核</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+              <tr><td contenteditable="false">捐贈證明</td><td contenteditable="false">無線上產製 PDF 捐贈證明書機制</td><td contenteditable="false">🔴 高</td><td contenteditable="false">開發 PDF 動態產製模組＋數位簽章</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+              <tr><td contenteditable="false">流程電子化</td><td contenteditable="false">部分流程仍需紙本，未完全數位化</td><td contenteditable="false">🟡 中</td><td contenteditable="false">全流程電子表單、線上簽核</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+              <tr><td contenteditable="false">系統效能</td><td contenteditable="false">高流量時反應慢，無負載平衡</td><td contenteditable="false">🟡 中</td><td contenteditable="false">增加伺服器、導入快取與 CDN</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+              <tr><td contenteditable="false">資安防護</td><td contenteditable="false">缺乏完整資安監控與防護機制</td><td contenteditable="false">🔴 高</td><td contenteditable="false">WAF、弱點掃描、滲透測試</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+              <tr><td contenteditable="false">後台管理</td><td contenteditable="false">管理功能分散，缺少統一儀表板</td><td contenteditable="false">🟡 中</td><td contenteditable="false">整合式管理後台、資料分析儀表板</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+            </tbody>
+          </table>
+          <button class="add-row-btn" onclick="addRow('tbl-2-2', ['面向', '問題', '影響', '對應方向'])">＋ 新增列</button>
+        </div>
+      </div>
+
+      <div class="subsection" id="s2-3">
+        <h3>2.3 使用者角色</h3>
+        <div class="tbl-wrap">
+          <table id="tbl-2-3">
+            <thead><tr><th>角色</th><th>類型</th><th>主要職責</th><th class="ctrl-col" style="width:60px;display:none"></th></tr></thead>
+            <tbody>
+              <tr><td contenteditable="false">捐贈人</td><td contenteditable="false">前台使用者</td><td contenteditable="false">瀏覽選手/球隊、進行線上捐贈、下載捐贈證明書</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+              <tr><td contenteditable="false">選手（個人）</td><td contenteditable="false">前台使用者</td><td contenteditable="false">提交 26-1 申請、追蹤進度、填寫展延及結案報告</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+              <tr><td contenteditable="false">球隊（代表人）</td><td contenteditable="false">前台使用者</td><td contenteditable="false">提交 26-2 申請、追蹤進度、填寫結案報告</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+              <tr><td contenteditable="false">秘書處人員</td><td contenteditable="false">後台管理者</td><td contenteditable="false">審查申請、管理收據流程、維護系統資料</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+              <tr><td contenteditable="false">主計人員</td><td contenteditable="false">後台管理者</td><td contenteditable="false">核對金額、審核收據，完成主計簽章</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+              <tr><td contenteditable="false">出納人員</td><td contenteditable="false">後台管理者</td><td contenteditable="false">對帳金流、完成出納簽章</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+              <tr><td contenteditable="false">外審委員</td><td contenteditable="false">後台審查者</td><td contenteditable="false">審查申請案件，具時效性之臨時帳號（兩週有效）</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+              <tr><td contenteditable="false">系統管理員</td><td contenteditable="false">系統維護者</td><td contenteditable="false">帳號管理、角色權限設定、系統配置</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+            </tbody>
+          </table>
+          <button class="add-row-btn" onclick="addRow('tbl-2-3', ['角色', '類型', '主要職責'])">＋ 新增列</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- S3 功能性需求 -->
+    <section class="section" id="s3">
+      <div class="section-header">
+        <div class="section-num" contenteditable="false">Section 03</div>
+        <h2 contenteditable="false">功能性需求</h2>
+      </div>
+
+      <div class="legend">
+        <span class="new-badge">NEW</span>
+        標示項目為 2.0 升級計畫新增，未含於原始功能規劃（v1.0）
+      </div>
+
+      <!-- 3.1 -->
+      <div class="subsection" id="s3-1">
+        <h3>3.1 前台 — 捐贈人端（FR-01）</h3>
+        <div class="tbl-wrap">
+          <table id="tbl-3-1">
+            <thead><tr><th>編號</th><th>類別</th><th>功能名稱</th><th>說明</th><th class="ctrl-col" style="width:60px;display:none"></th></tr></thead>
+            <tbody>
+              <tr><td class="code editable-cell" contenteditable="false">FR-01-01</td><td contenteditable="false"><span class="cat-badge">帳號</span></td><td contenteditable="false">帳號註冊/登入</td><td contenteditable="false">透過 MyData 身分驗證、工商憑證完成身份核驗</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+              <tr><td class="code editable-cell" contenteditable="false">FR-01-02</td><td contenteditable="false"><span class="cat-badge">瀏覽</span></td><td contenteditable="false">瀏覽捐贈對象</td><td contenteditable="false">支援瀏覽 26-1（個人選手）及 26-2（球隊）兩種類型</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+              <tr><td class="code editable-cell" contenteditable="false">FR-01-03</td><td contenteditable="false"><span class="cat-badge">搜尋</span></td><td contenteditable="false">搜尋與篩選</td><td contenteditable="false">依運動類型、地區、在地媒合等條件搜尋篩選</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+              <tr><td class="code editable-cell" contenteditable="false">FR-01-04</td><td contenteditable="false"><span class="cat-badge">AI推薦</span></td><td contenteditable="false">AI 推薦 / 瀏覽歷程推薦</td><td contenteditable="false">依使用者瀏覽行為與偏好提供個人化推薦</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+              <tr><td class="code editable-cell" contenteditable="false">FR-01-05</td><td contenteditable="false"><span class="cat-badge">詳情頁</span></td><td contenteditable="false">捐贈對象詳情頁</td><td contenteditable="false">顯示訓練計畫書、故事介紹、獎狀照片等詳細資訊</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+              <tr><td class="code editable-cell" contenteditable="false">FR-01-06</td><td contenteditable="false"><span class="cat-badge">捐贈</span></td><td contenteditable="false">多元支付線上捐贈</td><td contenteditable="false">支援轉帳、華南虛擬帳號、電子支付、信用卡</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+              <tr><td class="code editable-cell" contenteditable="false">FR-01-07</td><td contenteditable="false"><span class="cat-badge">捐贈</span></td><td contenteditable="false">定期定額小額捐贈</td><td contenteditable="false">支援街口等電子支付進行定期定額捐款</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+              <tr><td class="code editable-cell" contenteditable="false">FR-01-08</td><td contenteditable="false"><span class="cat-badge">追蹤</span></td><td contenteditable="false">捐贈進度追蹤</td><td contenteditable="false">進度條顯示：申請 → 單位審查 → 外審 → 上架</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+              <tr><td class="code editable-cell" contenteditable="false">FR-01-09</td><td contenteditable="false"><span class="cat-badge">證明</span></td><td contenteditable="false">捐贈證明書下載</td><td contenteditable="false">PDF 格式捐贈證明書，支援重複下載</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+              <tr><td class="code editable-cell" contenteditable="false">FR-01-10</td><td contenteditable="false"><span class="cat-badge">自動化</span></td><td contenteditable="false">捐贈滿額自動關閉</td><td contenteditable="false">達目標金額後自動關閉捐贈入口</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+              <tr><td class="code editable-cell" contenteditable="false">FR-01-11</td><td contenteditable="false"><span class="cat-badge">稅務</span></td><td contenteditable="false">抵稅/不抵稅流程分流</td><td contenteditable="false">不抵稅選項免收據，簡化申請流程</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+              <tr><td class="code editable-cell" contenteditable="false">FR-01-12</td><td contenteditable="false"><span class="cat-badge">社群</span></td><td contenteditable="false">按讚與社群分享</td><td contenteditable="false">提供按讚及社群平台分享功能</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+              <tr class="new-row"><td class="code editable-cell" contenteditable="false">FR-01-15</td><td contenteditable="false"><span class="cat-badge">通知</span></td><td contenteditable="false">即時通知推播 <span class="new-badge">NEW</span></td><td contenteditable="false">站內通知、Email 推播、SMS 提醒，捐贈進度即時追蹤</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+              <tr class="new-row"><td class="code editable-cell" contenteditable="false">FR-01-16</td><td contenteditable="false"><span class="cat-badge">排行</span></td><td contenteditable="false">捐贈排行榜 <span class="new-badge">NEW</span></td><td contenteditable="false">顯示捐贈金額排行榜，自動化更新統計</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+            </tbody>
+          </table>
+          <button class="add-row-btn" onclick="addRow('tbl-3-1', ['編號', '類別', '功能名稱', '說明'])">＋ 新增功能列</button>
+        </div>
+      </div>
+
+      <!-- 3.2 -->
+      <div class="subsection" id="s3-2">
+        <h3>3.2 前台 — 申請人端（FR-02）</h3>
+        <div class="tbl-wrap">
+          <table id="tbl-3-2">
+            <thead><tr><th>編號</th><th>類別</th><th>功能名稱</th><th>說明</th><th class="ctrl-col" style="width:60px;display:none"></th></tr></thead>
+            <tbody>
+              <tr><td class="code editable-cell" contenteditable="false">FR-02-01</td><td contenteditable="false"><span class="cat-badge">帳號</span></td><td contenteditable="false">帳號註冊/登入</td><td contenteditable="false">申請人（選手/球隊）專屬帳號系統</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+              <tr><td class="code editable-cell" contenteditable="false">FR-02-02</td><td contenteditable="false"><span class="cat-badge">申請</span></td><td contenteditable="false">26-1 個人選手申請</td><td contenteditable="false">個人選手申請，需上傳近兩年訓練計畫書</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+              <tr><td class="code editable-cell" contenteditable="false">FR-02-03</td><td contenteditable="false"><span class="cat-badge">申請</span></td><td contenteditable="false">26-2 球隊申請</td><td contenteditable="false">球隊申請，需提供會計年度授證文件</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+              <tr><td class="code editable-cell" contenteditable="false">FR-02-04</td><td contenteditable="false"><span class="cat-badge">表單</span></td><td contenteditable="false">引導式表單填寫</td><td contenteditable="false">提供引導式介面、防呆機制及認可賽事自動帶入</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+              <tr><td class="code editable-cell" contenteditable="false">FR-02-05</td><td contenteditable="false"><span class="cat-badge">查詢</span></td><td contenteditable="false">認可賽事清單查詢</td><td contenteditable="false">系統內建認可賽事清單，取代傳統 Excel 管理</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+              <tr class="new-row"><td class="code editable-cell" contenteditable="false">FR-02-12</td><td contenteditable="false"><span class="cat-badge">電子簽章</span></td><td contenteditable="false">電子表單與線上簽核 <span class="new-badge">NEW</span></td><td contenteditable="false">全流程電子化表單，支援多層級簽核與歷程追蹤，取代紙本</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+              <tr class="new-row"><td class="code editable-cell" contenteditable="false">FR-02-13</td><td contenteditable="false"><span class="cat-badge">暫存</span></td><td contenteditable="false">表單暫存功能 <span class="new-badge">NEW</span></td><td contenteditable="false">申請表單支援線上填寫暫存，可分次完成後再送件</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+            </tbody>
+          </table>
+          <button class="add-row-btn" onclick="addRow('tbl-3-2', ['編號', '類別', '功能名稱', '說明'])">＋ 新增功能列</button>
+        </div>
+      </div>
+
+      <!-- 3.3 ~ 3.7 combined simplified -->
+      <div class="subsection" id="s3-3">
+        <h3>3.3 後台 — 帳號與權限管理（FR-03）</h3>
+        <div class="tbl-wrap">
+          <table id="tbl-3-3">
+            <thead><tr><th>編號</th><th>類別</th><th>功能名稱</th><th>說明</th><th class="ctrl-col" style="width:60px;display:none"></th></tr></thead>
+            <tbody>
+              <tr><td class="code editable-cell" contenteditable="false">FR-03-01</td><td contenteditable="false"><span class="cat-badge">帳號</span></td><td contenteditable="false">內部人員帳號管理</td><td contenteditable="false">管理秘書處、主計、出納等內部人員帳號</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+              <tr><td class="code editable-cell" contenteditable="false">FR-03-02</td><td contenteditable="false"><span class="cat-badge">臨時帳號</span></td><td contenteditable="false">外審委員臨時帳號</td><td contenteditable="false">外審委員臨時帳號，有效期限兩週</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+              <tr><td class="code editable-cell" contenteditable="false">FR-03-03</td><td contenteditable="false"><span class="cat-badge">委員</span></td><td contenteditable="false">委員帳號管理</td><td contenteditable="false">正式委員帳號兩年一換，支援短期委員設定</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+              <tr><td class="code editable-cell" contenteditable="false">FR-03-04</td><td contenteditable="false"><span class="cat-badge">權限</span></td><td contenteditable="false">角色權限設定</td><td contenteditable="false">依角色分配功能存取權限</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+              <tr class="new-row"><td class="code editable-cell" contenteditable="false">FR-03-05</td><td contenteditable="false"><span class="cat-badge">日誌</span></td><td contenteditable="false">操作日誌記錄 <span class="new-badge">NEW</span></td><td contenteditable="false">記錄各角色操作行為，供稽核查詢</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+            </tbody>
+          </table>
+          <button class="add-row-btn" onclick="addRow('tbl-3-3', ['編號', '類別', '功能名稱', '說明'])">＋ 新增功能列</button>
+        </div>
+      </div>
+    </section><!-- end s3 -->
+
+    <!-- S4 非功能性需求 -->
+    <section class="section" id="s4">
+      <div class="section-header">
+        <div class="section-num" contenteditable="false">Section 04</div>
+        <h2 contenteditable="false">非功能性需求</h2>
+      </div>
+      <div class="tbl-wrap">
+        <table id="tbl-4">
+          <thead><tr><th>編號</th><th>類別</th><th>項目</th><th>需求說明</th><th class="ctrl-col" style="width:60px;display:none"></th></tr></thead>
+          <tbody>
+            <tr><td class="code editable-cell" contenteditable="false">NFR-01</td><td contenteditable="false"><span class="cat-badge">效能</span></td><td contenteditable="false">系統回應時間</td><td contenteditable="false">一般頁面載入 3 秒以內；支付流程 5 秒以內完成回應</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+            <tr><td class="code editable-cell" contenteditable="false">NFR-02</td><td contenteditable="false"><span class="cat-badge">安全</span></td><td contenteditable="false">資料加密</td><td contenteditable="false">所有金融交易與個人資料傳輸採用 TLS 1.2 以上加密</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+            <tr><td class="code editable-cell" contenteditable="false">NFR-03</td><td contenteditable="false"><span class="cat-badge">安全</span></td><td contenteditable="false">身分驗證</td><td contenteditable="false">整合 MyData 身分驗證機制，確保使用者身份真實性</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+            <tr><td class="code editable-cell" contenteditable="false">NFR-04</td><td contenteditable="false"><span class="cat-badge">可用性</span></td><td contenteditable="false">系統可用率（SLA）</td><td contenteditable="false">系統可用率應達 99.5% 以上（年度計算）</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+            <tr><td class="code editable-cell" contenteditable="false">NFR-05</td><td contenteditable="false"><span class="cat-badge">擴展性</span></td><td contenteditable="false">系統架構</td><td contenteditable="false">採模組化架構，支援未來功能擴展與第三方系統串接</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+            <tr><td class="code editable-cell" contenteditable="false">NFR-06</td><td contenteditable="false"><span class="cat-badge">無障礙</span></td><td contenteditable="false">WCAG 合規</td><td contenteditable="false">前台介面符合 WCAG 2.1 AA 等級無障礙規範，含第三方檢測</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+            <tr><td class="code editable-cell" contenteditable="false">NFR-07</td><td contenteditable="false"><span class="cat-badge">相容性</span></td><td contenteditable="false">瀏覽器支援</td><td contenteditable="false">支援 Chrome、Firefox、Safari、Edge 最新兩個版本</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+            <tr><td class="code editable-cell" contenteditable="false">NFR-08</td><td contenteditable="false"><span class="cat-badge">行動裝置</span></td><td contenteditable="false">響應式設計</td><td contenteditable="false">支援 iOS 及 Android 主流版本之行動裝置使用</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+            <tr><td class="code editable-cell" contenteditable="false">NFR-09</td><td contenteditable="false"><span class="cat-badge">備份</span></td><td contenteditable="false">備份策略</td><td contenteditable="false">每日自動備份，資料保留期限不少於 7 年（配合稅務規範）</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+            <tr><td class="code editable-cell" contenteditable="false">NFR-10</td><td contenteditable="false"><span class="cat-badge">法規</span></td><td contenteditable="false">個資保護</td><td contenteditable="false">符合個人資料保護法及相關金融法規之要求</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+            <tr class="new-row"><td class="code editable-cell" contenteditable="false">NFR-11</td><td contenteditable="false"><span class="cat-badge">資安</span></td><td contenteditable="false">WAF 與入侵偵測 <span class="new-badge">NEW</span></td><td contenteditable="false">部署 WAF、IDS/IPS，24 小時資安監控</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+            <tr class="new-row"><td class="code editable-cell" contenteditable="false">NFR-12</td><td contenteditable="false"><span class="cat-badge">資安</span></td><td contenteditable="false">弱點掃描與滲透測試 <span class="new-badge">NEW</span></td><td contenteditable="false">定期弱掃、年度滲透測試、OWASP Top 10 合規檢測</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+            <tr class="new-row"><td class="code editable-cell" contenteditable="false">NFR-13</td><td contenteditable="false"><span class="cat-badge">架構</span></td><td contenteditable="false">伺服器擴充與負載平衡 <span class="new-badge">NEW</span></td><td contenteditable="false">增加應用伺服器與資料庫主從架構，導入負載平衡與自動擴展機制</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+            <tr class="new-row"><td class="code editable-cell" contenteditable="false">NFR-14</td><td contenteditable="false"><span class="cat-badge">DR</span></td><td contenteditable="false">備份與災難復原 <span class="new-badge">NEW</span></td><td contenteditable="false">異地備份機制、RTO/RPO 目標設定、年度災害演練</td><td class="ctrl-col" style="display:none"><div class="row-controls"><button class="row-ctrl-btn del" onclick="deleteRow(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div></td></tr>
+          </tbody>
+        </table>
+        <button class="add-row-btn" onclick="addRow('tbl-4', ['編號', '類別', '項目', '需求說明'])">＋ 新增需求列</button>
+      </div>
+    </section>
+
+    <!-- S10 限制與假設 -->
+    <section class="section" id="s10">
+      <div class="section-header">
+        <div class="section-num" contenteditable="false">Section 10</div>
+        <h2 contenteditable="false">限制與假設</h2>
+      </div>
+      <div class="info-grid">
+        <div class="info-card" style="border-left: 4px solid #c0392b;">
+          <h4 contenteditable="false">⚠ 系統限制</h4>
+          <ul>
+            <li contenteditable="false">稅務系統整合初期採資料匯出入方式，不直接 API 串接</li>
+            <li contenteditable="false">26-2 球隊審查保留紙本會審支援，不強制全線上</li>
+            <li contenteditable="false">外審委員帳號有效期限固定為兩週，不可延長</li>
+            <li contenteditable="false">硬體設備採購不含於本計畫預算</li>
+          </ul>
+        </div>
+        <div class="info-card" style="border-left: 4px solid #27ae60;">
+          <h4 contenteditable="false">✅ 假設前提</h4>
+          <ul>
+            <li contenteditable="false">使用者需具備基本網路操作能力</li>
+            <li contenteditable="false">捐贈人及申請人均可通過 MyData 驗證</li>
+            <li contenteditable="false">華南銀行虛擬帳號系統可提供穩定 API</li>
+            <li contenteditable="false">電子支付業者可配合提供定期定額扣款 API</li>
+            <li contenteditable="false">財政部電子發票平台 API 可正常申請使用</li>
+            <li contenteditable="false">運動部願意提供資料庫 API 串接授權</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- S11 版本歷程 -->
+    <section class="section" id="s11">
+      <div class="section-header">
+        <div class="section-num" contenteditable="false">Section 11</div>
+        <h2 contenteditable="false">文件版本歷程</h2>
+      </div>
+      <div class="changelog">
+        <div class="changelog-header">CHANGELOG</div>
+        <div class="changelog-item">
+          <div class="clog-ver" contenteditable="false">v1.0</div>
+          <div class="clog-date" contenteditable="false">2025</div>
+          <div class="clog-text" contenteditable="false">初版建立。依功能清單整理完整需求規格，涵蓋前台捐贈人端、申請人端及後台管理功能（FR-01 ～ FR-07）、非功能性需求與系統介面需求。</div>
+        </div>
+        <div class="changelog-item">
+          <div class="clog-ver" contenteditable="false">v2.0</div>
+          <div class="clog-date" contenteditable="false">2025</div>
+          <div class="clog-text" contenteditable="false">整合「體育運動捐贈媒合平臺全面升級 2.0 計畫」內容。新增現況痛點分析、前台體驗優化需求、核心模組開發需求、串接整合需求、PDF 證明書方案分析、五大面向經費總表、預期效益 KPI 等。</div>
+        </div>
+        <div class="changelog-item">
+          <div class="clog-ver" contenteditable="false">v2.1</div>
+          <div class="clog-date" contenteditable="false">2025</div>
+          <div class="clog-text" contenteditable="false">新增四項核心功能規格：FR-11 虛擬帳號系統、FR-12 26-1/26-2 跨類型串連功能、FR-13 申請受贈進度追蹤、FR-14 單據核銷功能。</div>
+        </div>
+        <div class="changelog-item">
+          <div class="clog-ver" contenteditable="false">v2.2</div>
+          <div class="clog-date" contenteditable="false">2025</div>
+          <div class="clog-text" contenteditable="false">比對現行網站（sponsor.sports.gov.tw）進行功能差距分析，新增多項 WEB 標示功能需求。</div>
+        </div>
+        <div class="changelog-item">
+          <div class="clog-ver" contenteditable="false">v2.3</div>
+          <div class="clog-date" contenteditable="false">2025</div>
+          <div class="clog-text" contenteditable="false">移除 Section 08/09 內容（僅保留標題）。新增 Section 12 專案時程甘特圖，以兩階段 24 個月時程呈現。</div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script>
+  let editMode = false;
+  let originalHTML = '';
+
+  // ── Toggle Edit Mode ──────────────────────────────────────────────────────
+  function toggleEditMode() {
+    editMode = !editMode;
+    document.body.classList.toggle('edit-mode', editMode);
+
+    const btn = document.getElementById('toggleEditBtn');
+    const label = document.getElementById('toggleEditLabel');
+    const badge = document.getElementById('modeBadge');
+
+    if (editMode) {
+      // Enable contenteditable on all marked elements
+      document.querySelectorAll('[contenteditable="false"]').forEach(el => {
+        // Skip badges and structural elements
+        if (!el.closest('.new-badge') && !el.closest('.web-badge') && !el.closest('.cat-badge')) {
+          el.setAttribute('contenteditable', 'true');
+          el.classList.add('editable-cell');
+        }
+      });
+      // Show control columns
+      document.querySelectorAll('.ctrl-col').forEach(el => el.style.display = '');
+      
+      label.textContent = '關閉編輯模式';
+      badge.textContent = '編輯模式';
+      badge.className = 'edit-mode-badge';
+      btn.classList.remove('primary');
+      btn.style.background = 'rgba(201,151,58,0.3)';
+      btn.style.borderColor = 'var(--gold)';
+      showToast('✎ 編輯模式已開啟 — 點擊任意文字即可編輯');
+      document.getElementById('saveStatus').textContent = '編輯中...';
+    } else {
+      // Disable contenteditable
+      document.querySelectorAll('[contenteditable="true"]').forEach(el => {
+        el.setAttribute('contenteditable', 'false');
+        el.classList.remove('editable-cell');
+      });
+      // Hide control columns
+      document.querySelectorAll('.ctrl-col').forEach(el => el.style.display = 'none');
+
+      label.textContent = '開啟編輯模式';
+      badge.textContent = '檢視模式';
+      badge.className = 'view-mode-badge';
+      btn.classList.add('primary');
+      btn.style.background = '';
+      btn.style.borderColor = '';
+      showToast('👁 已切換至檢視模式');
+      document.getElementById('saveStatus').textContent = '已就緒';
+    }
+  }
+
+  // ── Delete Row ────────────────────────────────────────────────────────────
+  function deleteRow(btn) {
+    const row = btn.closest('tr');
+    if (confirm('確定要刪除此列嗎？')) {
+      row.style.transition = 'opacity 0.2s, transform 0.2s';
+      row.style.opacity = '0';
+      row.style.transform = 'translateX(-20px)';
+      setTimeout(() => row.remove(), 200);
+      showToast('🗑 已刪除列');
+    }
+  }
+
+  // ── Add Row ───────────────────────────────────────────────────────────────
+  function addRow(tableId, colHints) {
+    const table = document.getElementById(tableId);
+    if (!table) return;
+    const tbody = table.querySelector('tbody');
+    const ctrlColExists = table.querySelector('.ctrl-col') !== null;
+    
+    const row = document.createElement('tr');
+    colHints.forEach((hint, i) => {
+      const td = document.createElement('td');
+      td.contentEditable = 'true';
+      td.className = 'editable-cell';
+      td.textContent = hint === '編號' ? `NEW-${Date.now().toString().slice(-4)}` : `（${hint}）`;
+      td.style.background = 'rgba(201,151,58,0.08)';
+      td.style.border = '1px dashed var(--gold)';
+      row.appendChild(td);
+    });
+
+    // Add control column
+    const ctrlTd = document.createElement('td');
+    ctrlTd.className = 'ctrl-col';
+    ctrlTd.innerHTML = `<div class="row-controls" style="opacity:1"><button class="row-ctrl-btn del" onclick="deleteRow(this)" title="刪除列"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>`;
+    row.appendChild(ctrlTd);
+    
+    tbody.appendChild(row);
+    
+    // Focus first editable cell
+    const firstCell = row.querySelector('[contenteditable="true"]');
+    if (firstCell) {
+      firstCell.focus();
+      const range = document.createRange();
+      range.selectNodeContents(firstCell);
+      window.getSelection().removeAllRanges();
+      window.getSelection().addRange(range);
+    }
+    showToast('＋ 已新增列，請填寫內容');
+  }
+
+  // ── Save to LocalStorage ──────────────────────────────────────────────────
+  function saveToLocalStorage() {
+    const mainContent = document.querySelector('.main').innerHTML;
+    const coverContent = document.querySelector('.cover').innerHTML;
+    try {
+      localStorage.setItem('srs-main', mainContent);
+      localStorage.setItem('srs-cover', coverContent);
+      localStorage.setItem('srs-saved-at', new Date().toLocaleString('zh-TW'));
+      showToast('✅ 已儲存至瀏覽器本地');
+      document.getElementById('saveStatus').textContent = '已儲存 ' + new Date().toLocaleTimeString('zh-TW', {hour:'2-digit',minute:'2-digit'});
+    } catch(e) {
+      showToast('❌ 儲存失敗：' + e.message);
+    }
+  }
+
+  // ── Export HTML ───────────────────────────────────────────────────────────
+  function exportHTML() {
+    // Exit edit mode first
+    if (editMode) toggleEditMode();
+    
+    const clone = document.documentElement.cloneNode(true);
+    // Remove toolbar
+    clone.querySelector('#edit-toolbar')?.remove();
+    clone.querySelector('#toast')?.remove();
+    // Remove all scripts
+    clone.querySelectorAll('script').forEach(s => s.remove());
+    // Reset body margin
+    clone.querySelector('body').style.paddingTop = '0';
+    clone.querySelector('.cover').style.marginTop = '0';
+    
+    const html = '<!DOCTYPE html>\n' + clone.outerHTML;
+    const blob = new Blob([html], {type: 'text/html;charset=utf-8'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'SRS-SPORT-2025-001-edited.html';
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('📥 HTML 已匯出下載');
+  }
+
+  // ── Print ─────────────────────────────────────────────────────────────────
+  function printPage() {
+    if (editMode) toggleEditMode();
+    setTimeout(() => window.print(), 300);
+  }
+
+  // ── Reset ─────────────────────────────────────────────────────────────────
+  function resetContent() {
+    if (confirm('確定要重置所有變更嗎？此操作無法復原。')) {
+      localStorage.removeItem('srs-main');
+      localStorage.removeItem('srs-cover');
+      location.reload();
+    }
+  }
+
+  // ── Toast ─────────────────────────────────────────────────────────────────
+  let toastTimer;
+  function showToast(msg) {
+    const toast = document.getElementById('toast');
+    toast.textContent = msg;
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove('show'), 3000);
+  }
+
+  // ── Active Nav ────────────────────────────────────────────────────────────
+  const sections = document.querySelectorAll('.section, .subsection');
+  const navLinks = document.querySelectorAll('.nav-item');
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        navLinks.forEach(l => l.classList.remove('active'));
+        const link = document.querySelector(`.nav-item[href="#${e.target.id}"]`);
+        if (link) link.classList.add('active');
+      }
+    });
+  }, { rootMargin: '-46px 0px -60% 0px', threshold: 0 });
+  sections.forEach(s => { if (s.id) observer.observe(s); });
+
+  // ── Load from LocalStorage ────────────────────────────────────────────────
+  window.addEventListener('DOMContentLoaded', () => {
+    const savedMain = localStorage.getItem('srs-main');
+    const savedCover = localStorage.getItem('srs-cover');
+    const savedAt = localStorage.getItem('srs-saved-at');
+    if (savedMain && savedCover) {
+      if (confirm(`偵測到已儲存的版本（${savedAt}）\n是否載入上次編輯的內容？`)) {
+        document.querySelector('.main').innerHTML = savedMain;
+        document.querySelector('.cover').innerHTML = savedCover;
+        showToast('✅ 已載入上次儲存的內容');
+      }
+    }
+  });
+
+  // ── Keyboard Shortcut ─────────────────────────────────────────────────────
+  document.addEventListener('keydown', e => {
+    // Ctrl/Cmd + S = Save
+    if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+      e.preventDefault();
+      saveToLocalStorage();
+    }
+    // Ctrl/Cmd + E = Toggle Edit
+    if ((e.ctrlKey || e.metaKey) && e.key === 'e') {
+      e.preventDefault();
+      toggleEditMode();
+    }
+  });
+</script>
+
+</body>
+</html>
